@@ -9,11 +9,11 @@
 #define RSA_KEY_BITS 2048
 #define RSA_KEY_BYTES (RSA_KEY_BITS / 8)
 #define MAX_PLAINTEXT_LEN (RSA_KEY_BYTES - 42)  // OAEP avec SHA-1 occupe 2*20 + 2 = 42 octets
-#define TAILLE_DEFAUT 50000      // même valeur dans aes_bench.c, pour comparer à taille égale
-#define TAILLE_MAX 100000000
+#define DEFAULT_SIZE 50000      // même valeur dans aes_bench.c, pour comparer à taille égale
+#define MAX_SIZE 100000000
 
-// Calcul du temps écoulé en milli-secondes
-double get_elapsed_time_ms(struct timespec start, struct timespec end) {
+// Calcul du temps écoulé en millisecondes
+double get_elapsed_ms(struct timespec start, struct timespec end) {
     return ((end.tv_sec - start.tv_sec) * 1000.0) + ((end.tv_nsec - start.tv_nsec) / 1e6);
 }
 
@@ -128,19 +128,19 @@ int rsa_decrypt(EVP_PKEY *pkey, unsigned char *ciphertext, size_t ciphertext_len
 }
 
 // Taille du message : premier argument du programme, 50 000 caractères par défaut
-int lire_taille(int argc, char **argv) {
-    if (argc < 2) return TAILLE_DEFAUT;
-    char *fin;
-    long n = strtol(argv[1], &fin, 10);
-    if (*argv[1] == '\0' || *fin != '\0' || n < 1 || n > TAILLE_MAX) {
-        fprintf(stderr, "Usage : %s [taille du message, de 1 à %d]\n", argv[0], TAILLE_MAX);
+int read_size(int argc, char **argv) {
+    if (argc < 2) return DEFAULT_SIZE;
+    char *end;
+    long n = strtol(argv[1], &end, 10);
+    if (*argv[1] == '\0' || *end != '\0' || n < 1 || n > MAX_SIZE) {
+        fprintf(stderr, "Usage : %s [taille du message, de 1 à %d]\n", argv[0], MAX_SIZE);
         exit(EXIT_FAILURE);
     }
     return (int)n;
 }
 
 int main(int argc, char **argv) {
-    int len = lire_taille(argc, argv);
+    int len = read_size(argc, argv);
     struct timespec start_total, end_total;
     clock_gettime(CLOCK_MONOTONIC, &start_total);
 
@@ -239,10 +239,10 @@ int main(int argc, char **argv) {
 
     // Affichage temps
     printf("RSA-2048 (OAEP), message de %d caractères, %d blocs\n", len, nb_blocks);
-    printf("Génération des clés : %.3f ms\n", get_elapsed_time_ms(start_keys, end_keys));
-    printf("Chiffrement         : %.3f ms\n", get_elapsed_time_ms(start_enc, end_enc));
-    printf("Déchiffrement       : %.3f ms\n", get_elapsed_time_ms(start_dec, end_dec));
-    printf("Temps total         : %.3f ms\n", get_elapsed_time_ms(start_total, end_total));
+    printf("Génération des clés : %.3f ms\n", get_elapsed_ms(start_keys, end_keys));
+    printf("Chiffrement         : %.3f ms\n", get_elapsed_ms(start_enc, end_enc));
+    printf("Déchiffrement       : %.3f ms\n", get_elapsed_ms(start_dec, end_dec));
+    printf("Temps total         : %.3f ms\n", get_elapsed_ms(start_total, end_total));
 
 
     // Vérification
@@ -250,7 +250,7 @@ int main(int argc, char **argv) {
     if (correct) {
         printf("Déchiffrement correct\n");
     } else {
-        printf("Erreur : déchiffrement incorrect\n");
+        printf("Déchiffrement incorrect\n");
     }
 
     // Libération mémoire
