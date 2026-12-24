@@ -7,10 +7,10 @@
 
 #define BLOCK_SIZE 16
 #define KEY_SIZE 16
-#define TAILLE_DEFAUT 50000      // même valeur dans rsa_bench.c, pour comparer à taille égale
-#define TAILLE_MAX 100000000
+#define DEFAULT_SIZE 50000      // même valeur dans rsa_bench.c, pour comparer à taille égale
+#define MAX_SIZE 100000000
 
-void handleErrors(const char *msg) {
+void handle_error(const char *msg) {
     fprintf(stderr, "Erreur : %s\n", msg);
     exit(EXIT_FAILURE);
 }
@@ -23,9 +23,9 @@ void generate_random_string(char *str, int n) {
     int charset_size = sizeof(charset) - 1;
 
     unsigned char *random_bytes = malloc(n);
-    if (!random_bytes) handleErrors("Allocation mémoire");
+    if (!random_bytes) handle_error("allocation mémoire");
     if (RAND_bytes(random_bytes, n) != 1)
-        handleErrors("Erreur génération bytes aléatoires");
+        handle_error("génération du message aléatoire");
 
     for (int i = 0; i < n; ++i) {
         str[i] = charset[random_bytes[i] % charset_size];
@@ -40,14 +40,14 @@ int aes_encrypt(const unsigned char *plaintext, int plaintext_len,
     EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
     int len, ciphertext_len;
 
-    if (!ctx) handleErrors("Échec EVP_CIPHER_CTX_new");
+    if (!ctx) handle_error("échec de EVP_CIPHER_CTX_new");
     if (!EVP_EncryptInit_ex(ctx, EVP_aes_128_cbc(), NULL, key, iv))
-        handleErrors("Échec EncryptInit");
+        handle_error("échec de EncryptInit");
     if (!EVP_EncryptUpdate(ctx, ciphertext, &len, plaintext, plaintext_len))
-        handleErrors("Échec EncryptUpdate");
+        handle_error("échec de EncryptUpdate");
     ciphertext_len = len;
     if (!EVP_EncryptFinal_ex(ctx, ciphertext + len, &len))
-        handleErrors("Échec EncryptFinal");
+        handle_error("échec de EncryptFinal");
     ciphertext_len += len;
     EVP_CIPHER_CTX_free(ctx);
 
@@ -60,14 +60,14 @@ int aes_decrypt(const unsigned char *ciphertext, int ciphertext_len,
     EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
     int len, plaintext_len;
 
-    if (!ctx) handleErrors("Échec EVP_CIPHER_CTX_new");
+    if (!ctx) handle_error("échec de EVP_CIPHER_CTX_new");
     if (!EVP_DecryptInit_ex(ctx, EVP_aes_128_cbc(), NULL, key, iv))
-        handleErrors("Échec DecryptInit");
+        handle_error("échec de DecryptInit");
     if (!EVP_DecryptUpdate(ctx, plaintext, &len, ciphertext, ciphertext_len))
-        handleErrors("Échec DecryptUpdate");
+        handle_error("échec de DecryptUpdate");
     plaintext_len = len;
     if (!EVP_DecryptFinal_ex(ctx, plaintext + len, &len))
-        handleErrors("Échec DecryptFinal");
+        handle_error("échec de DecryptFinal");
     plaintext_len += len;
     EVP_CIPHER_CTX_free(ctx);
 
@@ -80,19 +80,19 @@ double get_elapsed_ms(struct timespec start, struct timespec end) {
 }
 
 // Taille du message : premier argument du programme, 50 000 caractères par défaut
-int lire_taille(int argc, char **argv) {
-    if (argc < 2) return TAILLE_DEFAUT;
-    char *fin;
-    long n = strtol(argv[1], &fin, 10);
-    if (*argv[1] == '\0' || *fin != '\0' || n < 1 || n > TAILLE_MAX) {
-        fprintf(stderr, "Usage : %s [taille du message, de 1 à %d]\n", argv[0], TAILLE_MAX);
+int read_size(int argc, char **argv) {
+    if (argc < 2) return DEFAULT_SIZE;
+    char *end;
+    long n = strtol(argv[1], &end, 10);
+    if (*argv[1] == '\0' || *end != '\0' || n < 1 || n > MAX_SIZE) {
+        fprintf(stderr, "Usage : %s [taille du message, de 1 à %d]\n", argv[0], MAX_SIZE);
         exit(EXIT_FAILURE);
     }
     return (int)n;
 }
 
 int main(int argc, char **argv) {
-    const int PLAINTEXT_LEN = lire_taille(argc, argv);
+    const int PLAINTEXT_LEN = read_size(argc, argv);
 
     unsigned char key[KEY_SIZE];
     unsigned char iv[BLOCK_SIZE];
@@ -102,12 +102,12 @@ int main(int argc, char **argv) {
     unsigned char *decryptedtext = malloc(PLAINTEXT_LEN + BLOCK_SIZE + 1);
 
     if (!plaintext || !ciphertext || !decryptedtext) {
-        fprintf(stderr, "Erreur d'allocation mémoire\n");
+        fprintf(stderr, "Erreur : allocation mémoire\n");
         return EXIT_FAILURE;
     }
 
     if (RAND_bytes(key, KEY_SIZE) != 1 || RAND_bytes(iv, BLOCK_SIZE) != 1)
-        handleErrors("Génération de la clé et de l'IV");
+        handle_error("génération de la clé et de l'IV");
 
     generate_random_string(plaintext, PLAINTEXT_LEN);
 
