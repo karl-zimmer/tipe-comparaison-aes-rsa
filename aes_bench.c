@@ -6,6 +6,9 @@
 #include <time.h>
 
 #define BLOCK_SIZE 16
+#define KEY_SIZE 16
+#define TAILLE_DEFAUT 50000      // même valeur dans rsa_bench.c, pour comparer à taille égale
+#define TAILLE_MAX 100000000
 
 void handleErrors(const char *msg) {
     fprintf(stderr, "Erreur : %s\n", msg);
@@ -19,14 +22,16 @@ void generate_random_string(char *str, int n) {
                            "!@#$%^&*()-_=+[]{};:,.<>?/";
     int charset_size = sizeof(charset) - 1;
 
-    unsigned char random_bytes[n];
-    if (!RAND_bytes(random_bytes, n))
+    unsigned char *random_bytes = malloc(n);
+    if (!random_bytes) handleErrors("Allocation mémoire");
+    if (RAND_bytes(random_bytes, n) != 1)
         handleErrors("Erreur génération bytes aléatoires");
 
     for (int i = 0; i < n; ++i) {
         str[i] = charset[random_bytes[i] % charset_size];
     }
     str[n] = '\0';
+    free(random_bytes);
 }
 
 int aes_encrypt(const unsigned char *plaintext, int plaintext_len,
@@ -74,10 +79,22 @@ double get_elapsed_ms(struct timespec start, struct timespec end) {
            (end.tv_nsec - start.tv_nsec) / 1000000.0;
 }
 
-int main() {
-    const int PLAINTEXT_LEN = 500000;
+// Taille du message : premier argument du programme, 50 000 caractères par défaut
+int lire_taille(int argc, char **argv) {
+    if (argc < 2) return TAILLE_DEFAUT;
+    char *fin;
+    long n = strtol(argv[1], &fin, 10);
+    if (*argv[1] == '\0' || *fin != '\0' || n < 1 || n > TAILLE_MAX) {
+        fprintf(stderr, "Usage : %s [taille du message, de 1 à %d]\n", argv[0], TAILLE_MAX);
+        exit(EXIT_FAILURE);
+    }
+    return (int)n;
+}
 
-    unsigned char key[16] = "YXU3=[0xm4PV7Q0@";
+int main(int argc, char **argv) {
+    const int PLAINTEXT_LEN = lire_taille(argc, argv);
+
+    unsigned char key[KEY_SIZE];
     unsigned char iv[BLOCK_SIZE];
 
     char *plaintext = malloc(PLAINTEXT_LEN + 1);
@@ -89,8 +106,8 @@ int main() {
         return EXIT_FAILURE;
     }
 
-    if (!RAND_bytes(iv, BLOCK_SIZE))
-        handleErrors("Erreur de génération de l'IV");
+    if (RAND_bytes(key, KEY_SIZE) != 1 || RAND_bytes(iv, BLOCK_SIZE) != 1)
+        handleErrors("Génération de la clé et de l'IV");
 
     generate_random_string(plaintext, PLAINTEXT_LEN);
 
@@ -116,11 +133,13 @@ int main() {
     double time_dec_ms = get_elapsed_ms(start_dec, end_dec);
     double time_total_ms = get_elapsed_ms(start_total, end_total);
 
+    printf("AES-128-CBC, message de %d caractères\n", PLAINTEXT_LEN);
     printf("Temps chiffrement    : %.6f ms\n", time_enc_ms);
     printf("Temps déchiffrement  : %.6f ms\n", time_dec_ms);
     printf("Temps total          : %.6f ms\n", time_total_ms);
 
-    if (decrypted_len == PLAINTEXT_LEN && strcmp(plaintext, (char *)decryptedtext) == 0) {
+    int correct = decrypted_len == PLAINTEXT_LEN && memcmp(plaintext, decryptedtext, PLAINTEXT_LEN) == 0;
+    if (correct) {
         printf("Déchiffrement correct\n");
     } else {
         printf("Déchiffrement incorrect\n");
@@ -130,5 +149,5 @@ int main() {
     free(ciphertext);
     free(decryptedtext);
 
-    return 0;
+    return correct ? EXIT_SUCCESS : EXIT_FAILURE;
 }
